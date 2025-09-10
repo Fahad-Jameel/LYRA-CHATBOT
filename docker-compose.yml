@@ -1,0 +1,59 @@
+version: '3.8'
+
+services:
+  mongodb:
+    image: mongo:latest
+    container_name: emotion-chatbot-mongodb
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: password
+      MONGO_INITDB_DATABASE: emotion-chatbot
+    volumes:
+      - mongodb_data:/data/db
+    networks:
+      - emotion-chatbot-network
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.server
+    container_name: emotion-chatbot-backend
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    environment:
+      - NODE_ENV=production
+      - PORT=5000
+      - MONGODB_URI=mongodb://admin:password@mongodb:27017/emotion-chatbot?authSource=admin
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - JWT_SECRET=${JWT_SECRET}
+    depends_on:
+      - mongodb
+    networks:
+      - emotion-chatbot-network
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.client
+    container_name: emotion-chatbot-frontend
+    restart: unless-stopped
+    ports:
+      - "3000:80"
+    environment:
+      - REACT_APP_API_URL=http://localhost:5000/api
+      - REACT_APP_SOCKET_URL=http://localhost:5000
+    depends_on:
+      - backend
+    networks:
+      - emotion-chatbot-network
+
+volumes:
+  mongodb_data:
+
+networks:
+  emotion-chatbot-network:
+    driver: bridge
